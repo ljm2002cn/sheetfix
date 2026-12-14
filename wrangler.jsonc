@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sheetfix",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-13",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sheetfix-stats",
+      "database_id": "b86f4676-6500-4339-ae68-dfcb9a996f4e"
+    }
+  ]
+}
