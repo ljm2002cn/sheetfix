@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>How to find duplicate rows in Excel and CSV (across sheets and files)</title>
+  <meta name="description" content="Find and count duplicate rows in Excel, Google Sheets and CSV exports: which key to dedupe on, how hidden spaces create fake duplicates, and how to keep a record of which copy was removed." />
+  <link rel="canonical" href="https://ljm2002cn.github.io/sheetfix/find-duplicate-rows-excel-csv.html" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How do I find duplicate rows in Excel?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Add a helper column with =COUNTIF($A$2:$A$5000, A2). Any row returning more than 1 has a duplicate key somewhere in the list. Sort descending on that column to bring every duplicate to the top. Work on a copy, because this only reports duplicates; it does not tell you which copy to keep."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why does Excel show duplicates that look different?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Because the cells are not actually identical: a trailing space, a non-breaking space (CHAR(160)) from a web or ERP export, a different case (so-1004 vs SO-1004), or one side stored as text and the other as a number. Excel's Remove Duplicates compares the raw value, so these survive as separate rows. Check with =LEN(A2) against =LEN(TRIM(A2)) before deduping."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which column should I dedupe on?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "The narrowest column that is guaranteed unique per real record: an order ID, invoice number or SKU. Do not dedupe on the whole row unless every column is genuinely identical, and never dedupe on a column containing free text such as notes or addresses, because two legitimate orders can share them."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I remove duplicates but keep a record of what was removed?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Write the removed rows to a second sheet before deleting them, with the duplicate row and the row number it was first seen at. Excel's built-in Remove Duplicates deletes silently and cannot be undone after saving, so a removal log is the only way to answer 'why did this order disappear' later."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I find duplicates across two different files?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Put both files on separate sheets and run the same COUNTIF against the other sheet's key column: =COUNTIF(Sheet2!$A:$A, A2). A value above zero means the key exists in both files. This is how you catch the same order arriving in January's and February's export."
+        }
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root { --bg:#0b1120; --card:#111827; --border:#1f2937; --text:#f8fafc; --muted:#94a3b8; --accent:#10b981; --warn:#f59e0b; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.65; }
+    .wrap { max-width:860px; margin:0 auto; padding:28px 16px 56px; }
+    h1 { font-size:clamp(1.6rem,4vw,2.15rem); margin:0 0 10px; line-height:1.25; }
+    .sub { color:var(--muted); margin:0 0 24px; font-size:1.02rem; }
+    .ans { background:#0f172a; border-left:4px solid var(--accent); border-radius:10px; padding:16px 18px; margin:0 0 26px; }
+    .ans strong { display:block; font-size:0.78rem; text-transform:uppercase; letter-spacing:.05em; color:var(--accent); margin-bottom:6px; }
+    section { margin:0 0 28px; }
+    h2 { font-size:1.22rem; margin:0 0 12px; }
+    h3 { font-size:1.02rem; margin:20px 0 6px; color:#e2e8f0; }
+    p, li { color:var(--muted); }
+    code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; background:#090d16; border:1px solid var(--border); border-radius:5px; padding:1px 5px; font-size:0.88em; color:#a7f3d0; }
+    pre { background:#090d16; border:1px solid var(--border); border-radius:9px; padding:13px 15px; overflow-x:auto; font-size:0.86rem; }
+    pre code { background:none; border:none; padding:0; color:#e2e8f0; }
+    table { border-collapse:collapse; width:100%; font-size:0.9rem; margin:12px 0; }
+    th, td { border:1px solid var(--border); padding:7px 10px; text-align:left; color:var(--muted); }
+    th { background:#0f172a; color:#e2e8f0; }
+    a { color:#34d399; }
+    .cta { margin-top:30px; padding:18px 20px; border-radius:10px; background:#0f172a; border:1px solid #1e293b; font-size:0.95rem; color:var(--muted); }
+    .cta a { color:#34d399; font-weight:600; }
+    footer { margin-top:34px; font-size:0.9rem; color:var(--muted); border-top:1px solid var(--border); padding-top:18px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>How to find duplicate rows in Excel and CSV</h1>
+  <p class="sub">Find them, count them, and keep a record of what you removed — across two sheets or two separate export files.</p>
+
+  <div class="ans">
+    <strong>Direct Answer</strong>
+    Add a helper column <code>=COUNTIF($A$2:$A$5000, A2)</code>. Rows returning more than <code>1</code> have a duplicate key elsewhere in the list. For a second file, point the same formula at the other sheet: <code>=COUNTIF(Sheet2!$A:$A, A2)</code>. Dedupe on the <strong>narrowest guaranteed-unique column</strong> — an order ID, invoice number or SKU — and write removed rows to a log sheet before deleting, because Excel's Remove Duplicates deletes silently and cannot be undone after you save.
+  </div>
+
+  <section>
+    <h2>Step 1 — count duplicates before you remove anything</h2>
+    <p>Never start with the Remove Duplicates button. First see how many duplicates exist and where they are, so you can tell a real duplicate from a false one:</p>
+<pre><code>Dupes in this column   =COUNTIF($A$2:$A$5000, A2)
+Dupes across two files =COUNTIF(Sheet2!$A:$A, A2)
+Total duplicates       =SUM(COUNTIF($A$2:$A$5000, A2)-1)/2</code></pre>
+    <p>Sort the helper column descending and every duplicate clusters at the top of the sheet. That single view usually explains the whole problem before you change a row.</p>
+  </section>
+
+  <section>
+    <h2>Step 2 — choose the key, not the whole row</h2>
+    <table>
+      <tr><th>Dedupe on</th><th>Verdict</th><th>Why</th></tr>
+      <tr><td>Order ID / Invoice #</td><td>Best</td><td>Unique per real record, short, and present in every export.</td></tr>
+      <tr><td>SKU + Month</td><td>Good</td><td>Composite key when one ID legitimately repeats per period.</td></tr>
+      <tr><td>Whole row</td><td>Risky</td><td>Only safe if every column is genuinely identical; one typo hides a duplicate.</td></tr>
+      <tr><td>Customer name / notes</td><td>Never</td><td>Two legitimate orders can share a name. You will delete real revenue.</td></tr>
+    </table>
+    <p>The plan you write down matters as much as the formula: state the key, and state which copy to keep (usually the most recent, or the one with a non-blank amount).</p>
+  </section>
+
+  <section>
+    <h2>Step 3 — the four reasons Excel shows duplicates as separate rows</h2>
+    <p>Remove Duplicates compares raw values. Anything that differs by one byte is treated as a different record, so these survive:</p>
+    <h3>1. Trailing or leading spaces</h3>
+    <p><code>"A1002 "</code> and <code>"A1002"</code> are different strings. Test with <code>=LEN(A2)</code> against <code>=LEN(TRIM(A2))</code>.</p>
+    <h3>2. Non-breaking spaces (<code>CHAR(160)</code>) from web or ERP exports</h3>
+    <p><code>TRIM()</code> does not remove these. Check the last byte with <code>=CODE(RIGHT(A2,1))</code>: <code>160</code> instead of <code>32</code> means a non-breaking space is hiding there. Clean it with <code>=TRIM(SUBSTITUTE(A2,CHAR(160)," "))</code>.</p>
+    <h3>3. Case differences</h3>
+    <p>One system writes <code>so-1004</code>, another writes <code>SO-1004</code>. Normalise with <code>=UPPER(TRIM(A2))</code> on <strong>both</strong> columns before comparing, rather than inside the formula.</p>
+    <h3>4. Text versus number</h3>
+    <p><code>"00123"</code> and <code>123</code> are not equal. If the ID must keep leading zeros, force both sides to text with <code>TEXT(A2,"00000")</code>; otherwise convert both to numbers.</p>
+    <p>All four are why "there are only 3 duplicates" turns into 40 rows on screen. Clean the key first, then count again — the number usually drops sharply.</p>
+  </section>
+
+  <section>
+    <h2>Step 4 — remove them, but leave a trail</h2>
+    <p>A removal you cannot explain is worse than a duplicate you did not fix. Write the casualties to their own sheet before deleting:</p>
+    <table>
+      <tr><th>Order ID</th><th>Duplicate row</th><th>First seen row</th></tr>
+      <tr><td>A1002</td><td>Li / Desk lamp / 89.00</td><td>01</td></tr>
+    </table>
+    <p>Then keep a short notes sheet recording the <strong>dedupe key</strong>, <strong>rows in</strong>, <strong>rows out</strong>, <strong>duplicates removed</strong> and <strong>which copy was kept</strong>. When someone asks three weeks later why an order vanished, that sheet is the answer — and it is also how you prove the cleaning was correct rather than careless.</p>
+  </section>
+
+  <section>
+    <h2>Finding duplicates across two files</h2>
+    <p>Two exports of the same period, or January's and February's file, will overlap. Put them on two sheets and compare both directions:</p>
+<pre><code>In file 1, also in file 2   =COUNTIF(File2!$A:$A, A2)
+In file 2, also in file 1   =COUNTIF(File1!$A:$A, B2)</code></pre>
+    <p>Run both directions. Comparing only one way tells you what overlaps, not what is missing, and "the totals disagree" is usually a missing row on the side you did not check.</p>
+  </section>
+
+  <div class="cta">
+    <p><strong>Do it in the browser first.</strong> The CSV Scrubber &amp; Deduplicator on the <a href="./">SheetFix home page</a> strips hidden spaces, removes duplicate rows and normalises quoted currency values — entirely client-side, nothing uploaded. Paste up to 2,000 rows to see exactly which lines it considers duplicates before you touch the workbook.</p>
+  </div>
+
+  <div class="cta">
+    <p><strong>Need it done on a real multi-sheet workbook?</strong> The <strong>Spreadsheet Cleanup Toolkit</strong> runs the merge, dedupe and reconciliation steps and returns three worked outputs: a <code>Deduped</code> table, a <code>Duplicates_Removed</code> sheet listing each duplicate row next to the row it was first seen at, and a <code>Dedupe_Notes</code> sheet recording the dedupe key, rows in, rows out, duplicates removed and which copy was kept.</p>
+    <p><a href="https://liujimmy4.gumroad.com/l/yaeed">Get the Spreadsheet Cleanup Toolkit ($19) &rarr;</a></p>
+  </div>
+
+  <footer>
+    <a href="./">Back to SheetFix</a> &middot; Free tools: <a href="https://ljm2002cn.github.io/automation-packs/dedupe-csv.html">dedupe-csv</a>, <a href="https://ljm2002cn.github.io/automation-packs/merge-csv-files.html">merge CSV files</a>, <a href="https://ljm2002cn.github.io/automation-packs/csv-diff.html">csv-diff</a> &middot; <a href="https://ljm2002cn.github.io/excel-csv-mcp/">excel-csv-mcp</a>.
+  </footer>
+</div>
+</body>
+</html>
