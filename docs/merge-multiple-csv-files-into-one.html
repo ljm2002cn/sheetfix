@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to merge multiple CSV files into one file (no code, nothing uploaded)</title>
+<meta name="description" content="Merge several CSV exports into one file when the columns do not match: align by column name instead of position, keep a per-file row count so you can prove nothing was lost, and check the merged file before you import it.">
+<link rel="canonical" href="https://ljm2002cn.github.io/sheetfix/merge-multiple-csv-files-into-one.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "type": "Question",
+      "name": "How do I merge multiple CSV files into one file?",
+      "acceptedAnswer": {
+        "type": "Answer",
+        "text": "Open every file, take the first row as the header, and stack the data rows under a single header that is the union of all the column names. Rows from a file that lacks a column get a blank in that column. Never paste files side by side or concatenate them blindly, because two exports of the same system frequently ship the same data in a different column order."
+      }
+    },
+    {
+      "type": "Question",
+      "name": "Why does a plain copy-paste merge break my formulas after merging CSV files?",
+      "acceptedAnswer": {
+        "type": "Answer",
+        "text": "Because position-based merging assumes column 3 means the same thing in every file. When January's export puts Amount in column 3 and February's puts it in column 5, the values land in the wrong column and every SUM, VLOOKUP or pivot built on top silently reads the wrong field. Align by header name, and stop the merge if two files disagree on what a header means."
+      }
+    },
+    {
+      "type": "Question",
+      "name": "How can I check that nothing was lost in the merge?",
+      "acceptedAnswer": {
+        "type": "Answer",
+        "text": "Count rows per file before the merge and compare with the row count contributed by each file afterwards. In Excel, use COUNTA on the key column of each source sheet and compare it with COUNTIF over the source-file column in the merged sheet. The two numbers must match exactly; if they do not, a file had a blank or malformed key row."
+      }
+    },
+    {
+      "type": "Question",
+      "name": "Do I need to upload my CSV files to a website to merge them?",
+      "acceptedAnswer": {
+        "type": "Answer",
+        "text": "No. The merger on this page runs entirely in your browser with JavaScript: the files are read locally with FileReader and the merged CSV is generated as a download in memory. Nothing is sent to a server, and nothing is stored after you close the tab. Any site that requires an upload before showing a result is sending your customer and revenue data somewhere."
+      }
+    },
+    {
+      "type": "Question",
+      "name": "What if the CSV files have different delimiters or encodings?",
+      "acceptedAnswer": {
+        "type": "Answer",
+        "text": "A semicolon export, a tab export and a comma export cannot be merged as-is. Detect the delimiter on the first line (commas outside quotes versus semicolons versus tabs), and open UTF-8 files as UTF-8 or accented names turn into mojibake that no later formula can repair. If a value arrives wrapped in quotes with an embedded comma such as an address, a naive split on commas will shift every column after it."
+      }
+    }
+  ]
+}
+</script>
+<style>
+  :root { --bg:#0b1120; --card:#111827; --border:#1f2937; --text:#f8fafc; --muted:#94a3b8; --accent:#10b981; --warn:#f59e0b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.65; }
+  .wrap { max-width:860px; margin:0 auto; padding:28px 16px 56px; }
+  h1 { font-size:clamp(1.6rem,4vw,2.15rem); margin:0 0 10px; line-height:1.25; }
+  .sub { color:var(--muted); margin:0 0 24px; font-size:1.02rem; }
+  .ans { background:#0f172a; border-left:4px solid var(--accent); border-radius:10px; padding:16px 18px; margin:0 0 26px; }
+  .ans strong { display:block; font-size:0.78rem; text-transform:uppercase; letter-spacing:.05em; color:var(--accent); margin-bottom:6px; }
+  section { margin:0 0 28px; }
+  h2 { font-size:1.22rem; margin:0 0 12px; }
+  h3 { font-size:1.02rem; margin:20px 0 6px; color:#e2e8f0; }
+  p, li { color:var(--muted); }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; background:#090d16; border:1px solid var(--border); border-radius:5px; padding:1px 5px; font-size:0.88em; color:#a7f3d0; }
+  pre { background:#090d16; border:1px solid var(--border); border-radius:9px; padding:13px 15px; overflow-x:auto; font-size:0.86rem; }
+  pre code { background:none; border:none; padding:0; color:#e2e8f0; }
+  table { border-collapse:collapse; width:100%; font-size:0.9rem; margin:12px 0; }
+  th, td { border:1px solid var(--border); padding:7px 10px; text-align:left; color:var(--muted); }
+  th { background:#0f172a; color:#e2e8f0; }
+  a { color:#34d399; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px 20px; margin:0 0 26px; }
+  .card h2 { margin-top:0; }
+  .btn { background:var(--accent); color:#052e1f; border:none; border-radius:8px; padding:9px 15px; font-size:0.92rem; font-weight:650; cursor:pointer; }
+  .btn.secondary { background:#1f2937; color:#e2e8f0; }
+  .out { margin-top:14px; font-size:0.9rem; color:var(--muted); white-space:pre-wrap; }
+  .pill { display:inline-block; font-size:0.72rem; font-weight:700; letter-spacing:.04em; border-radius:999px; padding:2px 8px; margin-right:6px; }
+  .pill.ok { background:#064e3b; color:#6ee7b7; }
+  .pill.bad { background:#7f1d1d; color:#fca5a5; }
+  textarea { width:100%; background:#090d16; color:#e2e8f0; border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-family:ui-monospace,Menlo,monospace; font-size:0.85rem; }
+  label { display:block; font-size:0.9rem; color:var(--muted); margin:0 0 6px; }
+  .cta { margin-top:30px; padding:18px 20px; border-radius:10px; background:#0f172a; border:1px solid #1e293b; font-size:0.95rem; color:var(--muted); }
+  .cta a { color:#34d399; font-weight:600; }
+  footer { margin-top:34px; font-size:0.9rem; color:var(--muted); border-top:1px solid var(--border); padding-top:18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>How to merge multiple CSV files into one file</h1>
+  <p class="sub">When the exports share the same columns but not the same column order — the merge that quietly shifts your Amount column, and how to prove it did not.</p>
+
+  <div class="ans">
+    <strong>Direct Answer</strong>
+    Stack the data rows under one header that is the <strong>union of every file's column names</strong>, matching by name and leaving a blank where a file has no such column. Do not merge by position: January's export can put <code>Amount</code> in column 3 while February's puts it in column 5, and a position-based paste then feeds your <code>SUM</code>, <code>VLOOKUP</code> and pivot tables the wrong field with no error anywhere. Count the rows each file contributes before and after, and the two numbers must match exactly.
+  </div>
+
+  <div class="card">
+    <h2>Merge CSV files in this browser (nothing is uploaded)</h2>
+    <p>The files you pick are read locally with <code>FileReader</code>; the merged CSV is built in memory and offered as a download. No request is made to any server and nothing is kept after you close the tab.</p>
+    <label for="csvFiles">Pick two or more CSV files (comma, semicolon or tab separated)</label>
+    <input id="csvFiles" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" multiple>
+    <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;">
+      <button class="btn" id="btnMerge">Merge files</button>
+      <button class="btn secondary" id="btnDownload" disabled>Download merged.csv</button>
+      <button class="btn secondary" id="btnClear">Clear</button>
+    </div>
+    <div id="mergeOut" class="out">No files read yet.</div>
+  </div>
+
+  <section>
+    <h2>Why "just paste them one under the other" fails</h2>
+    <p>Three exports from the same shop, same month, different column order — this is the normal case, not the exception:</p>
+    <table>
+      <tr><th>File</th><th>Column 1</th><th>Column 2</th><th>Column 3</th><th>Column 4</th></tr>
+      <tr><td>january.csv</td><td>Order ID</td><td>Customer</td><td>Amount</td><td>Date</td></tr>
+      <tr><td>february.csv</td><td>Order ID</td><td>Amount</td><td>Customer</td><td>Date</td></tr>
+      <tr><td>march.csv</td><td>Order ID</td><td>Customer</td><td>Date</td><td>Amount (USD)</td></tr>
+    </table>
+    <p>Paste February under January and every customer name lands in the Amount column. Excel will not warn you: the cells are text in a numeric column, so <code>SUM</code> quietly skips them and your revenue total is short by a whole month. The same shift is what produces the classic "VLOOKUP returns #N/A after I merged the files" — the lookup key is still there, but it is now in a different column than the range you pointed at.</p>
+    <p>So the rule is: <strong>match by header name, never by position</strong>, and treat a header that exists in one file and not the others as a decision you have to make out loud.</p>
+  </section>
+
+  <section>
+    <h2>The five steps, if you would rather do it in Excel</h2>
+    <pre><code>1. Open each file, keep row 1 as the header, delete any title or blank rows above it.
+2. Add a column "Source file" to every sheet and fill it with the file name.
+   (This is the only cheap way to answer "where did this row come from?" later.)
+3. Build one master header = the union of all headers. Copy it to a new sheet.
+4. Copy each sheet's data under the master header BY COLUMN NAME, not by position.
+   A file without "Amount (USD)" contributes blanks there, not a shifted value.
+5. Count rows per file before and after — see the check below.</code></pre>
+    <p>Excel's <code>Data &gt; Get Data &gt; From Folder</code> does the same job automatically and is the right answer once this is a monthly routine instead of a one-off. It still needs the same discipline: consistent headers, and a source-file column.</p>
+  </section>
+
+  <section>
+    <h2>How to verify the merge actually worked</h2>
+    <p>A merge that looks fine and is short by 200 rows is worse than a failed merge, because nobody notices until the quarter closes. Run these four checks every time:</p>
+    <h3>Check 1 — rows in equals rows out</h3>
+    <pre><code>Rows per source file      =COUNTA(January!$A$2:$A$100000)
+Rows from that file       =COUNTIF(Merged!$B:$B,"january.csv")
+Mismatch                  =IF(COUNTA(January!$A$2:$A$100000)=COUNTIF(Merged!$B:$B,"january.csv"),"OK","LOST ROWS")</code></pre>
+    <p>A shortfall almost always means blank or malformed key cells: <code>COUNTA</code> skips blanks, so a row whose Order ID is empty disappears from the count and the merge agrees with itself while losing data. Filter <code>Order ID</code> for blanks before you trust the number.</p>
+    <h3>Check 2 — every column is where you think it is</h3>
+    <p>Put one known value in the merged sheet and confirm it reads the same as in the source: <code>=VLOOKUP("A1004",Merged!$A:$Z,3,FALSE)</code> must return the same Amount you can see in <code>january.csv</code>. If it returns a customer name, the columns are shifted and every downstream formula is wrong.</p>
+    <h3>Check 3 — the total is the sum of the parts</h3>
+    <pre><code>Sum of three source files  =SUM(January!C:C)+SUM(February!B:B)+SUM(March!D:D)
+Sum of merged column       =SUM(Merged!$C:$C)
+Difference must be 0        =MergedSum-SourceSum</code></pre>
+    <h3>Check 4 — no duplicate keys were created by the merge itself</h3>
+    <pre><code>Duplicate order IDs in the merged file   =COUNTIF(Merged!$A:$A,A2)&gt;1
+Count of keys seen more than once        =SUMPRODUCT((COUNTIF(Merged!$A$2:$A$50000,Merged!$A$2:$A$50000)&gt;1)*1)/2</code></pre>
+    <p>Two exports of overlapping periods legitimately repeat the same order. Decide before merging whether that is a duplicate to remove (see <a href="find-duplicate-rows-excel-csv.html">finding duplicate rows across files</a>) or a second line item you must keep.</p>
+  </section>
+
+  <section>
+    <h2>When the files are not clean enough to merge</h2>
+    <p>These three break a merge silently rather than loudly:</p>
+    <ul>
+      <li><strong>Different delimiters.</strong> A semicolon export opened as comma puts every row into one column. Detect it: if the first line has no comma but has semicolons, it is not a comma file.</li>
+      <li><strong>Quoted values with embedded commas.</strong> <code>"ACME, Inc.",1200</code> splits into three fields unless the parser understands quotes, and every column after it shifts by one.</li>
+      <li><strong>Leading zeros and non-breaking spaces in the key.</strong> <code>02139</code> becomes <code>2139</code> on import, and <code>CHAR(160)</code> from a web export survives <code>TRIM</code>. Both turn a clean merge into one where half the lookups miss.</li>
+    </ul>
+    <p>The merger above handles quoted commas and all three delimiters. It does not repair a key column: clean it first with <code>=TRIM(SUBSTITUTE(A2,CHAR(160)," "))</code>, or paste a column into the <a href="./">SheetFix scrubber</a>.</p>
+  </section>
+
+  <div class="cta">
+    <p><strong>Free, no account, no upload.</strong> Every tool on this site — the CSV merger above, the <a href="./">duplicate scrubber</a> and the cell-mismatch detector — runs locally in your browser. Your files never leave your computer.</p>
+    <p><strong>Need the merge done on a real multi-sheet workbook?</strong> The <strong>Spreadsheet Cleanup Toolkit</strong> ($19) merges, dedupes and reconciles the tables and returns three worked outputs: a deduped table, a sheet listing every removed duplicate next to the row it matched, and notes recording the key, rows in, rows out and which copy was kept. <a href="https://liujimmy4.gumroad.com/l/yaeed?currency=USD" target="_blank" rel="noopener">Get the Spreadsheet Cleanup Toolkit ($19) &rarr;</a></p>
+    <p><strong>Doing this every month?</strong> The <strong>Spreadsheet Automation Bundle</strong> ($59) adds the Apps Script auto-report, the n8n / Make / Zapier form-to-sheet recipes and the Python batch cleanup tool, so the merge runs on a schedule instead of by hand. <a href="https://liujimmy4.gumroad.com/l/spreadsheet-automation-bundle?currency=USD" target="_blank" rel="noopener">Get the Automation Bundle ($59) &rarr;</a></p>
+  </div>
+
+  <footer>
+    <a href="./">Back to SheetFix</a> &middot; <a href="find-duplicate-rows-excel-csv.html">Find duplicate rows</a> &middot; <a href="clean-merge-csv-sample-chapter.html">Free sample chapter: the 5-step cleanup workflow</a> &middot; <a href="https://ljm2002cn.github.io/excel-csv-mcp/">excel-csv-mcp</a> (local MCP server, no upload).
+    <p>Sample data is fictional. No results are guaranteed. Every tool on this page runs in your browser; no file is uploaded.</p>
+  </footer>
+</div>
+
+<script>
+const out = document.getElementById('mergeOut');
+const fileInput = document.getElementById('csvFiles');
+const btnDownload = document.getElementById('btnDownload');
+let mergedText = null;
+
+function detectDelimiter(firstLine) {
+  const counts = { ',': 0, ';': 0, '\t': 0 };
+  let inQuotes = false;
+  for (const ch of firstLine) {
+    if (ch === '"') inQuotes = !inQuotes;
+    else if (!inQuotes && (ch === ',' || ch === ';' || ch === '\t')) counts[ch]++;
+  }
+  let best = ',', bestN = -1;
+  for (const [d, n] of Object.entries(counts)) if (n > bestN) { bestN = n; best = d; }
+  return bestN > 0 ? best : ',';
+}
+
+function parseCsv(text, delim) {
+  const rows = [];
+  let row = [], field = '', inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; }
+        else inQuotes = false;
+      } else field += ch;
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === delim) {
+      row.push(field); field = '';
+    } else if (ch === '\n') {
+      row.push(field); rows.push(row); row = []; field = '';
+    } else if (ch === '\r') {
+      /* swallow */
+    } else field += ch;
+  }
+  if (field.length || row.length) { row.push(field); rows.push(row); }
+  return rows.filter(r => r.some(c => (c || '').trim() !== ''));
+}
+
+function csvCell(v) {
+  const s = v == null ? '' : String(v);
+  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+function readFile(file) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result));
+    fr.onerror = () => reject(fr.error);
+    fr.readAsText(file, 'UTF-8');
+  });
+}
+
+document.getElementById('btnMerge').addEventListener('click', async () => {
+  const files = Array.from(fileInput.files || []);
+  if (files.length < 2) { out.textContent = 'Pick at least two CSV files first.'; return; }
+  out.textContent = 'Reading ' + files.length + ' files locally…';
+  const parsed = [];
+  for (const f of files) {
+    const text = await readFile(f);
+    const firstLine = text.split('\n')[0] || '';
+    const delim = detectDelimiter(firstLine);
+    const rows = parseCsv(text, delim);
+    if (!rows.length) { out.textContent = f.name + ' is empty.'; return; }
+    parsed.push({ name: f.name, delim, header: rows[0].map(h => (h || '').trim()), rows: rows.slice(1) });
+  }
+
+  // union of headers, first-seen order
+  const union = [];
+  parsed.forEach(p => p.header.forEach(h => { if (h && !union.includes(h)) union.push(h); }));
+
+  const lines = [['Source file', ...union].map(csvCell).join(',')];
+  const report = [];
+  for (const p of parsed) {
+    const idx = new Map(p.header.map((h, i) => [h, i]));
+    const missing = union.filter(h => !idx.has(h));
+    let blanks = 0;
+    for (const r of p.rows) {
+      const rowOut = [p.name];
+      for (const h of union) {
+        const i = idx.get(h);
+        const v = i === undefined ? '' : (r[i] === undefined ? '' : r[i]);
+        if (i === undefined) blanks++;
+        rowOut.push(v);
+      }
+      lines.push(rowOut.map(csvCell).join(','));
+    }
+    report.push({ name: p.name, delim: p.delim, headerCols: p.header.length, rows: p.rows.length, missing, blanks });
+  }
+
+  mergedText = lines.join('\n');
+  btnDownload.disabled = false;
+  const total = report.reduce((s, r) => s + r.rows, 0);
+  const delimName = { ',': 'comma', ';': 'semicolon', '\t': 'tab' };
+  let msg = '<span class="pill ok">MERGE OK</span>' + parsed.length + ' files, ' + total + ' data rows, ' + union.length + ' merged columns (' + (union.length + 1) + ' with Source file).\n\n';
+  report.forEach(r => {
+    msg += '• ' + r.name + ' — ' + delimName[r.delim] + '-separated, header ' + r.headerCols + ' cols, ' + r.rows + ' rows';
+    msg += r.missing.length ? ', missing: ' + r.missing.join(', ') + ' (left blank)\n' : ', all columns matched\n';
+  });
+  msg += '\nNext: download the file and run the row-count check below — sum of the per-file rows above must equal the data rows in merged.csv.';
+  out.innerHTML = msg;
+});
+
+document.getElementById('btnDownload').addEventListener('click', () => {
+  if (!mergedText) return;
+  const blob = new Blob([mergedText], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'merged.csv';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+});
+
+document.getElementById('btnClear').addEventListener('click', () => {
+  fileInput.value = '';
+  mergedText = null;
+  btnDownload.disabled = true;
+  out.textContent = 'No files read yet.';
+});
+</script>
+</body>
+</html>
