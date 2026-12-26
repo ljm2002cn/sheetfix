@@ -49,12 +49,22 @@ export const HTML_PAGE = `<!DOCTYPE html>
     .cta { margin-top:24px; padding:16px 20px; border-radius:10px; background:#0f172a; border:1px solid #1e293b; font-size:0.95rem; color:var(--muted); }
     .cta a { color:#34d399; font-weight:600; text-decoration:none; }
     .cta a:hover { text-decoration:underline; }
+    .buy { margin:18px 0 24px; padding:16px 20px; border-radius:10px; background:#0f172a; border:1px solid #34d399; font-size:0.95rem; color:#cbd5e1; }
+    .buy strong.price { color:#f8fafc; }
+    .buy a.go { display:inline-block; margin-top:10px; background:#10b981; color:#052e16; font-weight:700; padding:9px 16px; border-radius:8px; text-decoration:none; }
+    .buy a.go:hover { opacity:0.92; }
   </style>
 </head>
 <body>
 <div class="wrap">
   <h1>SheetFix — Dedupe &amp; Clean Excel/CSV in Your Browser (No Upload)</h1>
   <p class="sub">100% client-side. No sign-up, no file upload. Fix <code>#N/A</code>, <code>#REF!</code>, <code>#VALUE!</code>, and invisible VLOOKUP mismatches in seconds.</p>
+
+  <div class="buy">
+    <strong>Need it done for you instead of clicking through the steps?</strong><br />
+    <strong class="price">Excel cleanup service — from $9</strong> (Single-sheet cleanup tier): I remove duplicates and blank rows, trim stray spaces, standardise column names and date formats, and send back a clean <code>.xlsx</code> plus a short note listing every change. Done in 24 hours; the same product also has multi-sheet merge at $28.
+    <br /><a class="go" href="https://liujimmy4.gumroad.com/l/excel-cleanup-spreadsheet-merge" target="_blank" rel="noopener">Get my spreadsheet cleaned — $9 on Gumroad &rarr;</a>
+  </div>
 
   <section class="card">
     <h2>1. Why Is My VLOOKUP / XLOOKUP Returning <code>#N/A</code>? (Cell Mismatch Detector)</h2>
@@ -100,7 +110,7 @@ export const HTML_PAGE = `<!DOCTYPE html>
     <h2>3. Quick CSV Scrubber &amp; Deduplicator (Strip Invisible Spaces &amp; Currency Text)</h2>
     <label for="csvIn">Paste messy column or CSV lines (runs locally in your browser)</label>
     <textarea id="csvIn" rows="4">  A-1004 , "$1,200.50"
-A-1005\u00A0, €85.00
+A-1005 , €85.00
   A-1004 , "$1,200.50"</textarea>
     <button class="btn" id="btnScrub">Clean &amp; Dedupe Data</button>
     <div id="scrubOut" class="out"></div>
@@ -118,6 +128,15 @@ A-1005\u00A0, €85.00
     <h3>Privacy &amp; Scope Boundaries</h3>
     <p>Everything in SheetFix runs 100% locally in your browser using plain JavaScript—your data never leaves your computer and nothing is stored on a server. For best performance, keep pasted batches under 2,000 rows in the browser scrubber; for multi-sheet workbooks or recurring bookkeeping workflows, use dedicated offline Excel templates.</p>
   </section>
+
+  <p><strong>Free workbook file pack</strong> &mdash; <a href="https://liujimmy4.gumroad.com/l/fwmdjo?currency=USD" target="_blank" rel="noopener">the 20 spreadsheet files that go with the chapters</a> (20&ndash;30 rows of fictional sample data each, formulas in place, no macros, nothing uploaded). $0 download, no card needed.</p>
+
+  <p><strong>Free sample (real before/after CSV)</strong> &mdash; <a href="https://liujimmy4.gumroad.com/l/free-csv-sample" target="_blank" rel="noopener">one real dirty CSV and the exact cleaned output the tool produced from it</a>. $0 download, no card needed.</p>
+  <p><strong>Free sample: the Google Sheets auto-report</strong> &mdash; <a href="https://liujimmy4.gumroad.com/l/free-sample-sheets" target="_blank" rel="noopener">the real daily digest it sends, the exact 7-step setup and the limits page</a>. $0 download, no card needed.</p>
+
+  <p><strong>Merging several CSVs?</strong> <a href="merge-multiple-csv-files-into-one.html">Merge multiple CSV files into one file</a> &mdash; a local merger that lines columns up by header name, plus the four row-count checks that prove nothing was lost. No upload.</p>
+
+  <p><strong>Free sample chapter</strong> &mdash; <a href="clean-merge-csv-sample-chapter.html">Clean &amp; Merge CSV/Excel Without Code: the full 5-step no-code cleanup chapter</a>, with the exact clicks and copy-paste formulas. Read it without buying anything.</p>
 
   <div class="cta">
     <h2 style="margin-top:0;color:#f8fafc;">Ready-Made Toolkits by Scenario (Gumroad)</h2>
@@ -141,6 +160,11 @@ A-1005\u00A0, €85.00
         <h3>Spreadsheet Automation Bundle — $59</h3>
         <p style="font-size:0.88rem;color:var(--muted);margin:0 0 10px;">适合同时需要 Apps Script 自动邮件报表、n8n/Make 流程与批量清洗工具的一站式团队。</p>
         <a href="https://liujimmy4.gumroad.com/l/spreadsheet-automation-bundle" target="_blank" rel="noopener">Get Full Bundle ($59) &rarr;</a>
+      </div>
+      <div class="card" style="margin-bottom:0;">
+        <h3>Google Sheets Auto-Report — $19</h3>
+        <p style="font-size:0.88rem;color:var(--muted);margin:0 0 10px;">适合想让表格自动生成汇总、并按时把邮件日报发出去、不想手动整理的人。</p>
+        <a href="https://liujimmy4.gumroad.com/l/google-sheets-auto-report" target="_blank" rel="noopener">Get Auto-Report Script ($19) &rarr;</a>
       </div>
     </div>
   </div>
